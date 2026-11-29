@@ -2,13 +2,25 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // 力士の成績（ランキング用）。誰でも読めて、自分の分だけ書ける
+    // 名前の台帳（名前かぶり防止）。names/{名前} = {uid}。先に登録した人だけがその名前を使える
+    match /names/{name} {
+      allow read: if true;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && name.size() >= 1 && name.size() <= 8;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      // 書き換え（他人の名前の横取り）は不可
+    }
+
+    // 力士の成績（ランキング用）。誰でも読めて、自分の分だけ書ける。
+    // 名前は台帳で自分が登録したものだけ使える
     match /players/{uid} {
       allow read: if true;
       allow write: if request.auth != null && request.auth.uid == uid
         && request.resource.data.name is string && request.resource.data.name.size() <= 8
         && request.resource.data.rating is number
-        && request.resource.data.rating >= 0 && request.resource.data.rating <= 10000;
+        && request.resource.data.rating >= 0 && request.resource.data.rating <= 10000
+        && exists(/databases/$(database)/documents/names/$(request.resource.data.name))
+        && get(/databases/$(database)/documents/names/$(request.resource.data.name)).data.uid == request.auth.uid;
     }
 
     // オンライン対戦の待ち行列。自分の分だけ書けて、相手を見つけた人が消せる
