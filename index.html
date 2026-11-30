@@ -42,6 +42,10 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border-radius:10px;bord
 .myrate{text-align:center;font-size:14px;color:var(--sub);min-height:1.2em}
 .myrate b{color:var(--accent);font-size:22px;font-family:ui-monospace,Consolas,monospace;margin:0 4px}
 #title{position:relative}
+#settings{justify-content:flex-start;padding-top:max(24px,env(safe-area-inset-top))}
+.stitle{font-size:18px;font-weight:bold;letter-spacing:.15em;border-bottom:1px solid var(--line);padding-bottom:6px}
+.mev{min-width:3em;text-align:right;font-family:ui-monospace,Consolas,monospace;color:var(--ink);font-size:16px}
+#settings .mymeter .meter{overflow:hidden}   /* 設定画面では枠の外へ伸ばさない */
 .pname{text-align:center;font-size:13px;color:var(--sub)}
 .pname b{display:block;font-size:24px;color:var(--ink);margin-top:2px;word-break:break-all}
 .gear{position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;width:44px;height:44px;border-radius:50%;
@@ -149,7 +153,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     </div>
     <div class="err" id="titleErr"></div>
   </div>
-  <p class="hint">声が大きい方が押す。土俵の外に出したら勝ち。<br>相手より200以上大きい声を出すと<b>投げ技</b>で一発勝ち。</p>
+  <p class="hint">声が大きい方が押す。土俵の外に出したら勝ち。<br>立ち合いから5秒後、相手より200以上大きい声を1秒続けると<b>投げ技</b>で一発勝ち。</p>
 </section>
 
 <!-- 最初の起動：プレイヤー名を決める -->
@@ -172,15 +176,24 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <section id="settings" class="screen">
   <h2>設定</h2>
   <div class="card">
+    <div class="stitle">アカウント</div>
     <div class="lab">プレイヤー名</div>
     <div class="row">
       <input id="setName" type="text" maxlength="8" autocomplete="off">
       <button class="btn small" id="btnRename" style="flex:0 0 auto;padding:8px 16px">変更</button>
     </div>
-    <div class="sec"></div>
-    <div class="lab">アカウント</div>
+    <div class="lab" style="margin-top:4px">Googleアカウント</div>
     <div class="acct" id="acct"><div>オンラインに接続中…</div></div>
     <div class="err" id="settingsMsg"></div>
+  </div>
+  <div class="card">
+    <div class="stitle">音量</div>
+    <div class="mymeter">自分の声 <div class="meter"><i id="mMe"></i></div><span id="meVal" class="mev">-</span></div>
+    <button class="btn ghost small" id="btnMicOn">マイクをオンにして試す</button>
+    <label for="sens">感度（小さい声でも反応しやすく → 右）</label>
+    <input type="range" id="sens" min="0" max="20" step="1" value="8">
+    <button class="btn ghost small" id="btnCalib">周りの雑音を測り直す（静かにして押す）</button>
+    <div class="hint">ふつうの大声で100くらいになるように合わせてください</div>
   </div>
   <button class="btn ghost" id="btnSettingsBack" style="width:100%;max-width:380px">戻る</button>
 </section>
@@ -244,15 +257,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     </div>
     <button class="btn ghost small" id="pReset">記録を消す</button>
   </div>
-  <details class="pcard" style="width:100%;max-width:520px">
-    <summary>マイク設定</summary>
-    <div style="display:flex;flex-direction:column;gap:8px;padding:6px 0">
-      <label>感度（小さい声でも反応しやすく → 右）</label>
-      <input type="range" id="sensP" min="0" max="20" step="1" value="8">
-      <button class="btn ghost" id="btnCalibP">周りの雑音を測り直す（静かにして押す）</button>
-    </div>
-  </details>
-  <p class="hint">黄色の線（30）を超えている間を「声が出ている」として長さを測ります。</p>
+  <p class="hint">黄色の線（30）を超えている間を「声が出ている」として長さを測ります。<br>感度はタイトル画面右上の歯車（設定）で変えられます。</p>
   <button class="btn ghost" id="pBack" style="width:100%;max-width:520px">戻る</button>
 </section>
 
@@ -279,15 +284,6 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   <div class="controls">
     <div class="status" id="status"></div>
     <button class="btn" id="btnReady">準備OK</button>
-    <details>
-      <summary>マイク設定</summary>
-      <div style="display:flex;flex-direction:column;gap:8px;padding:6px 0">
-        <div class="mymeter">自分の声 <div class="meter"><i id="mMe"></i></div></div>
-        <label>感度（小さい声でも反応しやすく → 右）</label>
-        <input type="range" id="sens" min="0" max="20" step="1" value="8">
-        <button class="btn ghost" id="btnCalib">周りの雑音を測り直す（静かにして押す）</button>
-      </div>
-    </details>
     <button class="btn ghost" id="btnLeave">土俵を降りる</button>
   </div>
 </section>
@@ -300,7 +296,8 @@ const PREFIX = 'voicesumo-v1-';
 const TICK = 33;               // ms
 const BOUT_TIME = 30;          // 秒（時間切れは前に出ている方の勝ち）
 const THROW_DIFF = 200;        // この差以上で投げ技
-const THROW_TICKS = 3;         // 差が約0.1秒続いたら決まる（一瞬の雑音では決まらない）
+const THROW_HOLD = 1.0;        // 差がこの秒数ずっと続いたら決まる（途中で差が縮むとやり直し）
+const THROW_LOCK = 5;          // 立ち合いからこの秒数は投げ禁止
 const THROWS = ['上手投げ', '下手投げ', '小手投げ', 'すくい投げ'];
 const START_RATING = 0, K = 32;   // レートは 0 から始まり、0 より下がらない
 // 番付：レートがこの値以上でその地位（下から順）
@@ -481,7 +478,7 @@ function setMsgS(t, isErr) {
   el.textContent = t;
   el.style.color = isErr ? '' : 'var(--accent)';
 }
-$('#btnSettings').onclick = () => { setMsgS(''); $('#setName').value = myName(); renderAccount(); show('settings'); };
+$('#btnSettings').onclick = () => { setMsgS(''); $('#setName').value = myName(); renderAccount(); show('settings'); startSettingsMeter(); };
 // ログイン関係のメッセージは、今いる画面（名前を決める画面 or 設定）に出す
 function acctMsg(t, isErr) {
   if ($('#nameSetup').classList.contains('on')) { const el = $('#nsErr'); el.textContent = t; el.style.color = isErr ? '' : 'var(--accent)'; }
@@ -1010,10 +1007,11 @@ function hostStep() {
   } else if (S.phase === 'fight') {
     const dt = TICK / 1000;
     let w = -1, reason = '', kind = '';
-    // 投げ技：相手より 200 以上大きい声が少し続いたら一発で決まる
+    // 投げ技：立ち合いから5秒たった後、相手より 200 以上大きい声を1秒続けたら一発で決まる
+    const canThrow = el >= THROW_LOCK;
     for (let i = 0; i < 2; i++) {
-      S.throwT[i] = (S.v[i] - S.v[1 - i] >= THROW_DIFF) ? S.throwT[i] + 1 : 0;
-      if (S.throwT[i] >= THROW_TICKS && w < 0) {
+      S.throwT[i] = (canThrow && S.v[i] - S.v[1 - i] >= THROW_DIFF) ? S.throwT[i] + dt : 0;
+      if (S.throwT[i] >= THROW_HOLD && w < 0) {
         w = i; kind = 'throw'; reason = THROWS[Math.floor(Math.random() * THROWS.length)];
       }
     }
@@ -1079,11 +1077,26 @@ function setMeter(bar, v) {
 const THR = 30;                      // これ以上で「声が出ている」
 const P = {timer: null, hist: [], cur: null, quietAt: 0, best: {peak: 0, dur: 0}};
 try { const b = JSON.parse(localStorage.getItem('vs_best') || 'null'); if (b) P.best = {peak: +b.peak || 0, dur: +b.dur || 0}; } catch(e) {}
-const sensP = $('#sensP');
-sensP.value = sensIn.value;
-sensP.addEventListener('input', () => { sensIn.value = sensP.value; sensIn.dispatchEvent(new Event('input')); });
-sensIn.addEventListener('input', () => { sensP.value = sensIn.value; });
-$('#btnCalibP').onclick = () => { calibrate(); $('#btnCalibP').textContent = '測定しました'; setTimeout(() => $('#btnCalibP').textContent = '周りの雑音を測り直す（静かにして押す）', 1500); };
+// ---------- 設定画面の音量チェック ----------
+let settingsLoop = 0;
+function startSettingsMeter() {
+  $('#btnMicOn').style.display = mic.ok ? 'none' : '';
+  cancelAnimationFrame(settingsLoop);
+  const tick = () => {
+    if (!$('#settings').classList.contains('on')) return;
+    if (mic.ok) {
+      const v = readMic();
+      setMeter($('#mMe'), v);
+      $('#meVal').textContent = Math.round(v);
+    }
+    settingsLoop = requestAnimationFrame(tick);
+  };
+  tick();
+}
+$('#btnMicOn').onclick = async () => {
+  if (await initMic()) startSettingsMeter();
+  else setMsgS('マイクが使えません。ブラウザのマイク許可を確認してください。', true);
+};
 
 function startPractice() {
   show('practice');
@@ -1234,7 +1247,6 @@ function updateUI() {
   $('#modeTag').textContent = ranked ? 'レート戦' : '友達対戦';
   setMeter($('#mW'), S.v[0]);
   setMeter($('#mE'), S.v[1]);
-  setMeter($('#mMe'), mic.level);
   const btn = $('#btnReady');
   const st = $('#status');
   const el = (performance.now() - S.t0) / 1000;
